@@ -329,22 +329,12 @@ aws configure get region
 
 #### EC2 key pair
 
-Create or select an EC2 key pair. The default configuration references `pro18`:
-
-```bash
-aws ec2 create-key-pair \
-  --key-name pro18 \
-  --region eu-north-1 \
-  --query "KeyMaterial" \
-  --output text > pro18.pem
-```
-
+Create or select an EC2 key pair. The default configuration references `pro18`
 On Linux/macOS, restrict the private key permissions:
 
 ```bash
 chmod 400 pro18.pem
 ```
-
 On Windows, keep the downloaded key file in a secure location.
 
 #### Route 53 hosted zone
@@ -356,24 +346,57 @@ The project looks up `chuksapp.online` as a public hosted zone. It must already 
 The backend uses `chuks-bucket-new` with native S3 state locking and server-side encryption:
 
 ```bash
-aws s3api create-bucket \
-  --bucket chuks-bucket-new \
-  --region eu-north-1 \
-  --create-bucket-configuration LocationConstraint=eu-north-1
+resource "aws_s3_bucket" "chuks_new_bucket" {
+  bucket = var.bucket_name
+}
 
-aws s3api put-bucket-versioning \
-  --bucket chuks-bucket-new \
-  --versioning-configuration Status=Enabled
+resource "aws_s3_bucket_versioning" "chuks_bucket_versioning" {
+  bucket = aws_s3_bucket.chuks_new_bucket.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
 
-aws s3api put-bucket-encryption \
-  --bucket chuks-bucket-new \
-  --server-side-encryption-configuration '{
-    "Rules": [{
-      "ApplyServerSideEncryptionByDefault": {
-        "SSEAlgorithm": "AES256"
+resource "aws_s3_bucket_server_side_encryption_configuration" "chuks_bucket_encrypt" {
+  bucket = aws_s3_bucket.chuks_new_bucket.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "public_blocked" {
+  bucket = aws_s3_bucket.chuks_new_bucket.id
+
+  ignore_public_acls      = true
+  block_public_acls       = true
+  block_public_policy     = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_policy" "require_tls" {
+  bucket = aws_s3_bucket.chuks_new_bucket.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "DenyInsecureTransport"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource = [
+        aws_s3_bucket.chuks_new_bucket.arn,
+        "${aws_s3_bucket.chuks_new_bucket.arn}/*"
+      ]
+      Condition = {
+        Bool = {
+          "aws:SecureTransport" = "false"
+        }
       }
     }]
-  }'
+  })
+}
 ```
 
 > The backend bucket must exist before `terraform init`. The bucket created by `Main.tf` is a separate application bucket and is not the state-backend bucket.
