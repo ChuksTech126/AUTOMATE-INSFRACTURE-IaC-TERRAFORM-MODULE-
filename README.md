@@ -448,6 +448,9 @@ Initialize Terraform and download the AWS provider and module dependencies:
 terraform init
 ```
 
+![Terraform initialization and backend migration](images/init-migrate.png)
+
+
 Validate formatting and configuration:
 
 ```bash
@@ -455,17 +458,21 @@ terraform fmt -recursive
 terraform validate
 ```
 
+![Terraform formatting and validation output](images/validate.png)
+
 Preview the development infrastructure:
 
 ```bash
 terraform plan -var-file="terraform.tfvars" -var-file="dev.tfvars"
 ```
+![Terraform development infrastructure plan](images/PLAN.png)
 
 Deploy it:
 
 ```bash
 terraform apply -var-file="terraform.tfvars" -var-file="dev.tfvars"
 ```
+![Terraform development infrastructure apply](images/default.png)
 
 The `dev.tfvars` file contains `bucket_name = "chuks-pbl-dev-20261205"`, so the S3 application bucket differs from the backend bucket.
 
@@ -619,15 +626,6 @@ Use these additional AWS and browser checks after deployment:
 7. Confirm WordPress and tooling instances appear in their target groups as healthy.
 8. Confirm RDS is private and not publicly accessible.
 9. Confirm EFS mount targets exist in private subnets.
-
-AWS CLI examples:
-
-```bash
-aws elbv2 describe-load-balancers --region eu-north-1
-aws autoscaling describe-auto-scaling-groups --region eu-north-1
-aws rds describe-db-instances --region eu-north-1
-aws efs describe-file-systems --region eu-north-1
-```
 
 ## Cleanup
 
